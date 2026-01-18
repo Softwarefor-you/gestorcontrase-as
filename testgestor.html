@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vault Pro | Seguridad Dual Repo</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        :root {
+            --bg: #f8f9fa; --card: #ffffff; --text: #1a1d21; --muted: #64748b;
+            --border: #e2e8f0; --accent: #2563eb; --success: #10b981; --danger: #ef4444;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; min-height: 100vh; display: flex; justify-content: center; padding: 40px 20px; box-sizing: border-box; }
+        .container { width: 100%; max-width: 1000px; }
+        .card { background: var(--card); padding: 32px; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .hidden { display: none !important; }
+        label { display: block; font-size: 0.7rem; font-weight: 700; margin-bottom: 8px; color: var(--muted); text-transform: uppercase; }
+        .input-field { width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; margin-bottom: 20px; outline: none; box-sizing: border-box; }
+        .pass-box { background: #f1f5f9; padding: 24px; border-radius: 12px; text-align: center; margin-bottom: 10px; border: 1px solid var(--border); }
+        .blur-text { font-family: 'SF Mono', monospace; font-size: 1.4rem; font-weight: 600; filter: blur(10px); transition: 0.3s; cursor: pointer; color: var(--accent); overflow-wrap: break-word; }
+        .blur-text:hover { filter: blur(0); }
+        .strength-container { height: 6px; width: 100%; background: var(--border); border-radius: 10px; margin-bottom: 24px; overflow: hidden; }
+        .strength-bar { height: 100%; width: 0%; transition: 0.5s ease; background: var(--success); }
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 0.85rem; }
+        .btn-main { background: var(--accent); color: white; }
+        .btn-outline { background: white; color: var(--text); border: 1px solid var(--border); }
+        .pill { padding: 8px 16px; border-radius: 20px; border: 1px solid var(--border); background: white; font-size: 0.75rem; cursor: pointer; transition: 0.2s; font-weight: 500; }
+        .pill.active { background: var(--text); color: white; }
+        .log-item { padding: 20px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 12px; background: white; }
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 16px; z-index: 1000; border: 1px solid var(--border); width: 320px; }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); z-index: 999; }
+    </style>
+</head>
+<body>
+
+<div class="overlay" id="overlay" onclick="closeModal()"></div>
+
+<div class="container">
+    <div id="authScreen" class="card" style="max-width: 400px; margin: 60px auto;">
+        <div style="text-align:center; margin-bottom:30px;">
+            <div style="font-weight:700; font-size:1.4rem; letter-spacing:-1px;">VAULT<span style="color:var(--accent)">PRO</span></div>
+            <p style="color:var(--muted); font-size:0.8rem;">Security Audit System</p>
+        </div>
+
+        <div id="loginForm">
+            <input type="email" id="lEmail" class="input-field" placeholder="Email">
+            <input type="password" id="lPass" class="input-field" placeholder="Master Password">
+            <button class="btn btn-main" onclick="handleAuth('login')">Entrar</button>
+            <div style="display:flex; justify-content:space-between; margin-top:20px; font-size:0.75rem;">
+                <span style="color:var(--muted); cursor:pointer;" onclick="showF('reg')">Registrarse</span>
+                <span style="color:var(--accent); cursor:pointer;" onclick="showF('forgot')">Recuperar</span>
+            </div>
+        </div>
+
+        <div id="regForm" class="hidden">
+            <input type="email" id="rEmail" class="input-field" placeholder="Email">
+            <input type="password" id="rPass" class="input-field" placeholder="Master Password">
+            <label>Seguridad 1: Mascota</label><input type="text" id="rA1" class="input-field">
+            <label>Seguridad 2: Ciudad Natal</label><input type="text" id="rA2" class="input-field">
+            <button class="btn btn-main" onclick="handleAuth('register')">Crear Perfil</button>
+            <button class="btn-outline" style="border:none; margin-top:10px; width:100%; font-size:0.75rem;" onclick="showF('login')">Volver</button>
+        </div>
+
+        <div id="forgotForm" class="hidden">
+            <input type="email" id="fEmail" class="input-field" placeholder="Tu Email">
+            <div id="qArea">
+                <label>Pregunta 1</label><input type="text" id="fA1" class="input-field">
+                <label>Pregunta 2</label><input type="text" id="fA2" class="input-field">
+                <button class="btn btn-main" onclick="verifyReset()">Validar</button>
+            </div>
+            <div id="resetArea" class="hidden">
+                <input type="password" id="newMaster" class="input-field" placeholder="Nueva Master Password">
+                <button class="btn btn-main" onclick="saveNewPass()">Guardar y Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainContent" class="hidden">
+        <header style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+            <div style="font-weight:700; font-size:1.1rem;">VAULTPRO</div>
+            <div style="display:flex; gap:12px; align-items:center;">
+                <span id="uDisp" style="font-size:0.75rem; color:var(--muted); font-weight:600;"></span>
+                <button class="btn btn-outline" style="padding:6px 12px; font-size:0.7rem;" onclick="logout()">Cerrar Sesión</button>
+            </div>
+        </header>
+
+        <div class="card">
+            <div class="pass-box"><div id="pOut" class="blur-text">••••••••••••</div></div>
+            <div class="strength-container"><div id="strengthBar" class="strength-bar"></div></div>
+            
+            <div style="display:flex; gap:10px; margin-bottom:20px;">
+                <button class="pill active" id="btnN" onclick="setMode('normal')">9 Caracteres</button>
+                <button class="pill" id="btnA" onclick="setMode('adv')">16 Caracteres</button>
+            </div>
+
+            <input type="text" id="desc" class="input-field" placeholder="Nombre del sitio">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                <button class="btn btn-outline" onclick="gen()">Generar</button>
+                <button class="btn btn-main" onclick="save()">Guardar</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <input type="text" id="search" class="input-field" placeholder="Buscar..." oninput="render()">
+            <div id="logs" style="max-height:450px; overflow-y:auto;"></div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-qr" class="modal">
+    <div id="qr-area" style="background:white; padding:15px; text-align:center;">
+        <div id="qrcode" style="display:inline-block;"></div>
+        <p id="qr-label" style="font-weight:700; font-size:0.85rem; margin-top:15px; color:#000;"></p>
+    </div>
+    <div style="margin-top:20px; display:flex; flex-direction:column; gap:8px;">
+        <button class="btn btn-main" onclick="downloadQR()">Descargar PNG</button>
+        <button class="btn btn-outline" onclick="closeModal()">Cerrar</button>
+    </div>
+</div>
+
+<script>
+    const CONFIG = {
+        token: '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',
+        repoData: 'daifermoreno3-beep/gestorcontrase-as',
+        repoLogs: 'daifermoreno3-beep/logs.contras'
+    };
+
+    let currentUser = null;
+    let currentMode = 'normal';
+
+    async function githubApi(repo, path, method = 'GET', body = null) {
+        const url = `https://api.github.com/repos/${repo}/contents/${path}`;
+        const headers = { 'Authorization': `token ${CONFIG.token}`, 'Accept': 'application/vnd.github.v3+json' };
+        const options = { method, headers };
+        if (body) options.body = JSON.stringify(body);
+        const res = await fetch(url, options);
+        if (res.status === 404 && method === 'GET') return null;
+        return await res.json();
+    }
+
+    // SISTEMA DE LOGS CORREGIDO: Crea carpeta logs(usuario)
+    async function securityLog(action, details, emailAlt = null) {
+        const email = emailAlt || currentUser;
+        if(!email) return;
+        const userFolder = `logs(${email.replace(/[@.]/g, '_')})`;
+        const path = `${userFolder}/security_logs.json`;
+
+        // Solo procesar si es registro, borrado o guardado/generado
+        if(!["REGISTRO", "BORRADO", "GUARDADO", "GENERADO"].includes(action)) return;
+
+        const file = await githubApi(CONFIG.repoLogs, path);
+        let history = file ? JSON.parse(atob(file.content)) : [];
+        
+        history.push({
+            fecha: new Date().toLocaleString(),
+            accion: action,
+            detalle: details
+        });
+
+        await githubApi(CONFIG.repoLogs, path, 'PUT', {
+            message: `Audit: ${action}`,
+            content: btoa(JSON.stringify(history, null, 2)),
+            sha: file ? file.sha : null
+        });
+    }
+
+    async function handleAuth(m) {
+        const email = (m === 'register' ? document.getElementById('rEmail').value : document.getElementById('lEmail').value).trim();
+        const pass = (m === 'register' ? document.getElementById('rPass').value : document.getElementById('lPass').value).trim();
+        if(!email || !pass) return alert("Faltan datos");
+
+        const folder = email.replace(/[@.]/g, '_');
+        const profile = await githubApi(CONFIG.repoData, `users/${folder}/profile.json`);
+
+        if (m === 'register') {
+            if (profile) return alert("Usuario ya existe");
+            await githubApi(CONFIG.repoData, `users/${folder}/profile.json`, 'PUT', {
+                message: "Registro",
+                content: btoa(JSON.stringify({ pass, a1: document.getElementById('rA1').value, a2: document.getElementById('rA2').value }))
+            });
+            await securityLog("REGISTRO", "Nueva cuenta creada", email);
+            login(email);
+        } else {
+            if (!profile) return alert("Usuario no encontrado");
+            const data = JSON.parse(atob(profile.content));
+            if (data.pass === pass) login(email);
+            else alert("Error de clave");
+        }
+    }
+
+    async function login(e) {
+        currentUser = e;
+        localStorage.setItem('vP_sess', JSON.stringify({ email: e }));
+        document.getElementById('uDisp').innerText = e;
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('mainContent').classList.remove('hidden');
+        render();
+    }
+
+    function logout() { localStorage.removeItem('vP_sess'); location.reload(); }
+
+    function setMode(m) {
+        currentMode = m;
+        document.getElementById('btnN').classList.toggle('active', m === 'normal');
+        document.getElementById('btnA').classList.toggle('active', m === 'adv');
+    }
+
+    async function gen() {
+        let c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%";
+        let l = currentMode === 'adv' ? 16 : 9;
+        let p = ""; for(let i=0; i<l; i++) p += c.charAt(Math.floor(Math.random()*c.length));
+        document.getElementById('pOut').innerText = p;
+        document.getElementById('strengthBar').style.width = "100%";
+        await securityLog("GENERADO", `Se generó la contraseña: ${p}`);
+    }
+
+    async function save() {
+        const p = document.getElementById('pOut').innerText, d = document.getElementById('desc').value;
+        if(p.includes('•') || !d) return alert("Genera una clave primero");
+        const folder = currentUser.replace(/[@.]/g, '_');
+        const path = `users/${folder}/passwords.json`;
+        const file = await githubApi(CONFIG.repoData, path);
+        let list = file ? JSON.parse(atob(file.content)) : [];
+        list.push({ id: Date.now(), p, d, date: Date.now() });
+        await githubApi(CONFIG.repoData, path, 'PUT', { message: "Add", content: btoa(JSON.stringify(list)), sha: file?file.sha:null });
+        await securityLog("GUARDADO", `Se guardó la clave de ${d}: ${p}`);
+        document.getElementById('desc').value = "";
+        render();
+    }
+
+    async function del(id) {
+        const folder = currentUser.replace(/[@.]/g, '_');
+        const path = `users/${folder}/passwords.json`;
+        const file = await githubApi(CONFIG.repoData, path);
+        let list = JSON.parse(atob(file.content));
+        const item = list.find(i => i.id === id);
+        const filtered = list.filter(i => i.id !== id);
+        await githubApi(CONFIG.repoData, path, 'PUT', { message: "Del", content: btoa(JSON.stringify(filtered)), sha: file.sha });
+        await securityLog("BORRADO", `Se eliminó el sitio: ${item ? item.d : 'Desconocido'}`);
+        render();
+    }
+
+    async function render() {
+        const listDiv = document.getElementById('logs'), q = document.getElementById('search').value.toLowerCase();
+        listDiv.innerHTML = "<p style='text-align:center;'>Cargando...</p>";
+        const folder = currentUser.replace(/[@.]/g, '_');
+        const file = await githubApi(CONFIG.repoData, `users/${folder}/passwords.json`);
+        if(!file) return listDiv.innerHTML = "";
+        let data = JSON.parse(atob(file.content));
+        listDiv.innerHTML = "";
+        data.reverse().filter(i => i.d.toLowerCase().includes(q)).forEach(i => {
+            listDiv.innerHTML += `
+                <div class="log-item">
+                    <div style="display:flex; justify-content:space-between; font-weight:600; font-size:0.8rem;">
+                        <span>${i.d}</span><span>${new Date(i.date).toLocaleDateString()}</span>
+                    </div>
+                    <div class="blur-text" style="padding:10px; margin:10px 0; background:#f1f5f9; border-radius:6px; text-align:center;" onclick="copy('${i.p}')">${i.p}</div>
+                    <div style="display:flex; gap:8px;">
+                        <button class="pill" onclick="copy('${i.p}')">Copiar</button>
+                        <button class="pill" onclick="openQR('${i.p}','${i.d}')">QR</button>
+                        <button class="pill" style="color:red;" onclick="del(${i.id})">Borrar</button>
+                    </div>
+                </div>`;
+        });
+    }
+
+    function copy(t) { navigator.clipboard.writeText(t); alert("Copiado"); }
+    function openQR(t, l) {
+        document.getElementById('qrcode').innerHTML = "";
+        document.getElementById('qr-label').innerText = l;
+        new QRCode(document.getElementById("qrcode"), { text: t, width: 140, height: 140 });
+        document.getElementById('modal-qr').style.display = 'block'; document.getElementById('overlay').style.display = 'block';
+    }
+    function closeModal() { document.getElementById('modal-qr').style.display = 'none'; document.getElementById('overlay').style.display = 'none'; }
+    function downloadQR() {
+        html2canvas(document.getElementById('qr-area')).then(canvas => {
+            const link = document.createElement('a');
+            link.download = 'VaultQR.png'; link.href = canvas.toDataURL(); link.click();
+        });
+    }
+    function showF(f) {
+        ['loginForm','regForm','forgotForm'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        document.getElementById(f+'Form').classList.remove('hidden');
+    }
+</script>
+</body>
+</html>
